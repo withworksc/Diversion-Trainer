@@ -80,6 +80,7 @@ function newQ(){
   startClock();
   questionActive=true;
   attState=Attitude.resetAlt(attState,S.alt); // 高度與 bug 設成這一題的高度(南下 3000、北上 2500),姿態本身不重置
+  enterHold();
 }
 
 document.getElementById('next').addEventListener('click',newQ);
@@ -89,6 +90,7 @@ document.getElementById('reveal').addEventListener('click',function(){
   revealed=true;
   render(true);
   questionActive=false;
+  paintHold();
 });
 
 var langPick=document.getElementById('langPick');
@@ -100,6 +102,7 @@ langPick.addEventListener('click',function(e){
   applyStatic();
   if(S) render(revealed); else idle();
   setNote();
+  paintHold();
 });
 
 /* ---------- 姿態訓練(prototype) ----------
@@ -212,6 +215,27 @@ turbPick.addEventListener('click',function(e){
 });
 paintTurb();
 
+// Holding(v2.3):開著時,每一題一開始飛機就在 25° 坡度的轉彎裡(attitude.js 的 startHold),
+// 左轉右轉隨機(使用者:左右轉都出,隨機)。記在 localStorage,跟亂流大小一樣是個人偏好。
+// 題目進行中切換立刻生效:打開就馬上擺進轉彎,關掉就把基準換回機翼水平(飛機停在當下的坡度)。
+var HOLD_KEY='c8.holding', holdToggle=document.getElementById('holdToggle'), holdDirEl=document.getElementById('holdDir');
+var holdOn=(function(){ try{ return localStorage.getItem(HOLD_KEY)==='1'; }catch(e){ return false; } })();
+function enterHold(){
+  attState=Attitude.startHold(attState, holdOn ? (Math.random()<0.5?-1:1) : 0);
+  paintHold();
+}
+function paintHold(){
+  holdToggle.setAttribute('aria-pressed',holdOn);
+  var ref=attState.bankRef||0;
+  holdDirEl.textContent = (holdOn&&questionActive&&ref) ? t(ref>0?'ui.holdR':'ui.holdL',{deg:Math.abs(ref)}) : '';
+}
+holdToggle.addEventListener('click',function(){
+  holdOn=!holdOn;
+  try{ localStorage.setItem(HOLD_KEY,holdOn?'1':'0'); }catch(err){}
+  if(questionActive) enterHold(); else paintHold();
+});
+paintHold();
+
 // 瀏覽器把搖桿交出來的那一刻會發這個事件,借它立刻更新狀態列
 window.addEventListener('gamepadconnected',function(){ setNote(); });
 window.addEventListener('gamepaddisconnected',function(){ padInfo=null; setNote(); });
@@ -243,6 +267,7 @@ attToggle.addEventListener('click',function(){
   colsEl.classList.toggle('att-on',attOn);
   if(attOn){
     attState=Attitude.initialState(S?S.alt:null);   // 題目已經出了就從那一題的高度開始
+    if(questionActive) enterHold();                  // 題目進行中才打開:holding 開著就直接擺進轉彎
     aiHost.innerHTML=Attitude.renderSVG(attState);
     attLastKey=attRenderKey(attState);
     attLastT=null;

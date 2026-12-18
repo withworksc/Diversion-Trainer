@@ -81,6 +81,13 @@ var CFG = {
   },
   defaultTurbulence: 'medium',
 
+  // Holding(v2.3):出題時飛機已經在 holding 的轉彎裡,坡度 25°(使用者指定的預設),
+  // 左轉右轉每題隨機。學員要守住的是這個坡度與高度,不是機翼水平。
+  // 假設飛機已經為這個轉彎配平好:剛好 25°、姿態在「轉彎平飛姿態」時不爬不降、機頭不動;
+  // 坡度比 25° 大才會機頭下沉、掉高度,比 25° 小機頭反而上揚、爬升(改出轉彎時本來就會
+  // 這樣)。這樣用鍵盤(只有全開/全關)也練得了,不用一直帶一點桿。見 step() 的 bankRef。
+  holdBank: 25,
+
   tasKt: 115,           // kt,算 VS 用的假設空速(跟這個工具其他地方的巡航速度量級一致)
   ktToFpm: 101.3,       // 1 kt 的下滑/爬升分量換算成 ft/min 的係數
   // 起始高度 3000 ft,altitude bug 也設在 3000(使用者指定)——學員要守的就是出題那一刻
@@ -127,8 +134,27 @@ function stickCurve(x,expo){
 function initialState(alt){
   var a=(alt==null)?CFG.altBaseline:alt;
   return {pitch:CFG.pitch.trim, rate:0, gust:0,
-          roll:0, rollRate:0, rollGust:0,
+          roll:0, rollRate:0, rollGust:0, bankRef:0,
           heading:0, alt:a, target:a, vs:0};
+}
+
+// 坡度 ref 時的「轉彎平飛姿態」:要撐住重量的攻角變成 trim/cos(ref)(見 vsFrom),
+// 所以姿態要多抬一點才不掉高度。25° 時約 2.21°。
+function holdTrim(ref){
+  return CFG.pitch.trim*(1+loadExcess(ref||0));
+}
+
+// 出題時進 holding(v2.3):dir +1 = 右轉、−1 = 左轉。飛機直接擺在 25° 坡度、轉彎平飛姿態,
+// 角速度與亂流歸零,高度不動(高度先用 resetAlt 設好)。dir 0 = 不 holding、回到平飛基準。
+function startHold(state,dir){
+  var s=clone(state), ref=(dir>0?1:dir<0?-1:0)*CFG.holdBank;
+  s.bankRef=ref;
+  if(ref){
+    s.roll=ref; s.rollRate=0; s.rollGust=0;
+    s.pitch=holdTrim(ref); s.rate=0; s.gust=0;
+  }
+  s.vs=vsFrom(s.pitch,s.roll);
+  return s;
 }
 
 // 出新題時呼叫:高度歸零重算,姿態本身(pitch/rate/gust)不動——避免換題目時飛機
@@ -217,10 +243,14 @@ function step(state,dt,input,active,rnd,level){
           : (typeof input==='number') ? {pitch:input,roll:0}
           : {pitch:input.pitch||0, roll:input.roll||0};
 
-  // 坡度讓機頭下沉:用「這一格開始時」的坡度算,跟 rate 先更新、角度再更新是同一個做法
+  // 坡度讓機頭下沉:用「這一格開始時」的坡度算,跟 rate 先更新、角度再更新是同一個做法。
+  // holding 時(v2.3,bankRef ≠ 0)飛機是為那個坡度配平的:下沉量算「比基準多出來的負載」,
+  // 回正的目標也換成轉彎平飛姿態。沒在出題時照舊回到機翼水平、平飛姿態(畫面歸位)。
+  var ref = (active && s.bankRef) ? s.bankRef : 0;
+  var kp = ref ? Object.assign({}, CFG.pitch, {trim:holdTrim(ref)}) : CFG.pitch;
   var p = stepAxis({value:s.pitch, rate:s.rate, gust:s.gust},
-                   dt, active?clamp(inp.pitch,-1,1):0, active, rnd, CFG.pitch,
-                   -CFG.pitch.bankDrop*loadExcess(s.roll||0), turb.pitch);
+                   dt, active?clamp(inp.pitch,-1,1):0, active, rnd, kp,
+                   -CFG.pitch.bankDrop*(loadExcess(s.roll||0)-loadExcess(ref)), turb.pitch);
   s.pitch=p.value; s.rate=p.rate; s.gust=p.gust;
 
   var r = stepAxis({value:s.roll, rate:s.rollRate||0, gust:s.rollGust||0},
@@ -488,6 +518,6 @@ function renderSVG(state){
 }
 
 return {CFG:CFG, applyDeadzone:applyDeadzone, stickCurve:stickCurve, turbulenceFor:turbulenceFor, initialState:initialState, resetAlt:resetAlt,
-  vsFrom:vsFrom, loadExcess:loadExcess, step:step, renderSVG:renderSVG,
+  startHold:startHold, holdTrim:holdTrim, vsFrom:vsFrom, loadExcess:loadExcess, step:step, renderSVG:renderSVG,
   altDigits:altDigits, vsReadout:vsReadout};
 });

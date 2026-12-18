@@ -57,6 +57,11 @@
   <section class="attitude" id="attitude" hidden>
     <div class="att-head">
       <h2><span data-i18n="ui.attTitle">姿態訓練</span> <span class="beta">prototype</span></h2>
+      <!-- Holding(v2.3):開著時出題直接在 25° 坡度的轉彎裡,左右轉每題隨機;旁邊顯示這題轉哪邊 -->
+      <div class="turb" id="holdPick">
+        <span class="hold-dir" id="holdDir" aria-live="polite"></span>
+        <button type="button" id="holdToggle" aria-pressed="false" data-i18n="ui.hold">Holding</button>
+      </div>
       <!-- 亂流大小(v2.1)。data-level 對應 js/attitude.js 的 CFG.turbulence -->
       <div class="turb" id="turbPick" role="group" aria-label="亂流大小">
         <span data-i18n="ui.turb">亂流</span>

@@ -395,3 +395,44 @@ describe('v2.2:姿態訓練的高度跟著題目(南下 3000、北上 2500)',()=
     assert.match(svg,/>2500</); assert.doesNotMatch(svg,/>3000</);
   });
 });
+
+describe('v2.3:holding(25° 坡度、左右轉隨機)',()=>{
+  const A=Attitude;
+  const still=()=>0.5;   // 亂數固定在 0.5 = 沒有亂流
+  const run=(s,sec,active,fix)=>{ for(let i=0;i<sec*60;i++){ s=A.step(s,1/60,{pitch:0,roll:0},active,still,'medium'); if(fix) fix(s); } return s; };
+  test('startHold:右轉 +25、左轉 −25,姿態在轉彎平飛姿態,VS 0',()=>{
+    for(const dir of [1,-1]){
+      const s=A.startHold(A.resetAlt(A.initialState(),3000),dir);
+      assert.equal(s.roll,25*dir); assert.equal(s.bankRef,25*dir);
+      assert.ok(Math.abs(s.pitch-A.holdTrim(25))<1e-9);
+      assert.ok(s.pitch>A.CFG.pitch.trim,'轉彎要比平飛多抬一點');
+      assert.ok(Math.abs(s.vs)<1e-6);
+    }
+  });
+  test('剛好 25° 不動桿:10 秒坡度、姿態、高度都不變(飛機為這個轉彎配平好)',()=>{
+    for(const dir of [1,-1]){
+      const s=run(A.startHold(A.resetAlt(A.initialState(),3000),dir),10,true);
+      assert.ok(Math.abs(s.roll-25*dir)<0.01); assert.ok(Math.abs(s.alt-3000)<1,`掉了 ${(3000-s.alt).toFixed(1)} ft`);
+    }
+  });
+  test('坡度壓過頭會掉高度、改出會爬升(左右轉都一樣)',()=>{
+    for(const dir of [1,-1]){
+      const s0=A.startHold(A.resetAlt(A.initialState(),3000),dir);
+      const over=run({...s0,roll:35*dir},10,true,s=>{s.roll=35*dir});
+      const out=run({...s0,roll:0},10,true,s=>{s.roll=0});
+      assert.ok(over.alt<3000-50,`35° 只掉 ${(3000-over.alt).toFixed(0)} ft`);
+      assert.ok(out.alt>3000+50,`改平只爬 ${(out.alt-3000).toFixed(0)} ft`);
+    }
+  });
+  test('dir 0 = 不 holding:基準回到機翼水平,跟原本一樣',()=>{
+    const s=A.startHold(A.startHold(A.initialState(),1),0);
+    assert.equal(s.bankRef,0);
+    const lvl=run({...A.initialState(),roll:25},10,true,x=>{x.roll=25});
+    const s2=run({...s,roll:25,pitch:A.CFG.pitch.trim},10,true,x=>{x.roll=25});   // 起點跟 lvl 一樣
+    assert.ok(Math.abs(lvl.alt-s2.alt)<1e-6,'bankRef 0 時跟沒有 holding 的行為要一模一樣');
+  });
+  test('題目結束(不 active)後回到機翼水平、平飛姿態',()=>{
+    const s=run(A.startHold(A.initialState(),-1),10,false);
+    assert.ok(Math.abs(s.roll)<0.1); assert.ok(Math.abs(s.pitch-A.CFG.pitch.trim)<0.1);
+  });
+});
