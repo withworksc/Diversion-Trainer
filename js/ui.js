@@ -215,22 +215,28 @@ turbPick.addEventListener('click',function(e){
 });
 paintTurb();
 
-// Holding(v2.3):開著時,每一題一開始飛機就在 25° 坡度的轉彎裡(attitude.js 的 startHold),
-// 左轉右轉隨機(使用者:左右轉都出,隨機)。記在 localStorage,跟亂流大小一樣是個人偏好。
-// 題目進行中切換立刻生效:打開就馬上擺進轉彎,關掉就把基準換回機翼水平(飛機停在當下的坡度)。
-var HOLD_KEY='c8.holding', holdToggle=document.getElementById('holdToggle'), holdDirEl=document.getElementById('holdDir');
+// 平飛/轉彎(v2.3):選「轉彎」時,每一題一開始飛機就在 25° 坡度的轉彎裡(holding,attitude.js
+// 的 startHold),左轉右轉隨機(使用者:左右轉都出,隨機)。兩顆按鈕跟亂流大小同一種樣式
+// (使用者:平飛跟轉彎放一個按鈕讓他選)。記在 localStorage,跟亂流大小一樣是個人偏好。
+// 題目進行中切換立刻生效:選轉彎就馬上擺進轉彎,選平飛就把基準換回機翼水平(飛機停在當下的坡度)。
+var HOLD_KEY='c8.holding', holdPick=document.getElementById('holdPick'), holdDirEl=document.getElementById('holdDir');
 var holdOn=(function(){ try{ return localStorage.getItem(HOLD_KEY)==='1'; }catch(e){ return false; } })();
 function enterHold(){
   attState=Attitude.startHold(attState, holdOn ? (Math.random()<0.5?-1:1) : 0);
   paintHold();
 }
 function paintHold(){
-  holdToggle.setAttribute('aria-pressed',holdOn);
+  var bs=holdPick.querySelectorAll('button[data-hold]');
+  for(var i=0;i<bs.length;i++) bs[i].setAttribute('aria-pressed', (bs[i].getAttribute('data-hold')==='1')===holdOn);
   var ref=attState.bankRef||0;
   holdDirEl.textContent = (holdOn&&questionActive&&ref) ? t(ref>0?'ui.holdR':'ui.holdL',{deg:Math.abs(ref)}) : '';
 }
-holdToggle.addEventListener('click',function(){
-  holdOn=!holdOn;
+holdPick.addEventListener('click',function(e){
+  var b=e.target.closest('button[data-hold]');
+  if(!b) return;
+  var v=b.getAttribute('data-hold')==='1';
+  if(v===holdOn) return;
+  holdOn=v;
   try{ localStorage.setItem(HOLD_KEY,holdOn?'1':'0'); }catch(err){}
   if(questionActive) enterHold(); else paintHold();
 });
