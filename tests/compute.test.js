@@ -369,3 +369,37 @@ describe('v2.2.3b:radial 照航圖羅盤玫瑰算(偏角 3°W,VOR 在玫瑰圓�
     assert.equal(Math.round(r.first.mh),Math.round((r.first.tt+4)%360));
   });
 });
+
+describe('v2.4:EOP 的答案與地圖',()=>{
+  const Map=require('../js/map.js');
+  function rng(seed){return function(){seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+  const r0=rng(51), all=[]; for(let i=0;i<1000;i++) all.push(Scenario.makeScenario('auto',r0,'EOP'));
+  test('標題列寫 EOP 與空域名稱,不寫越野航線方向',()=>{
+    for(const s of all.slice(0,50)){
+      const h=Compute.briefHTML(s,Compute.compute(s),'zh');
+      assert.match(h,/EOP · (縱谷|綠島)訓練空域/); assert.doesNotMatch(h,/南下|北上/);
+    }
+  });
+  test('高度格:地形照標高點算(有就報 ft),不出 Stage 2 的大漢山/恆春半島句子;回豐年不說北上 C8',()=>{
+    for(const s of all){
+      const r=Compute.compute(s), A=Compute.answers(s,r,'zh')[4];
+      assert.doesNotMatch(A,/大漢山|恆春半島南端/);
+      if(r.terrain) assert.ok(A.includes(r.terrain.ft.toLocaleString('en-US')+' ft'));
+      if(s.dest==='RCFN'){ assert.match(A,/回本場/); assert.doesNotMatch(A,/北上/); }
+    }
+  });
+  test('英文版:1000 題 SITUATION 與八格答案沒有中文',()=>{
+    for(const s of all){
+      const r=Compute.compute(s), out=[Compute.briefHTML(s,r,'en'),...Compute.answers(s,r,'en')].join(' ');
+      assert.doesNotMatch(out,/[一-鿿]/);
+    }
+  });
+  test('地圖:畫出訓練空域外框;Stage 2 沒有',()=>{
+    const s=all[0], m=Map.mapSVG(s,Compute.compute(s),'zh');
+    assert.match(m,/class="area"/);
+    const s2=Scenario.makeScenario('RCGI',rng(3));
+    assert.doesNotMatch(Map.mapSVG(s2,Compute.compute(s2),'zh'),/class="area"/);
+    const ring=Map.areaRing(Data.AREAS.LUDAO), V=Data.VOR.GID;
+    for(const p of ring.slice(1)) assert.ok(Math.abs(Geo.dist(V,p)-10)<0.05);
+  });
+});

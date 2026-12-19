@@ -230,3 +230,61 @@ describe('v2.2.2a:恆春西邊外海直接改降港仔鼻(4,000 ft 以上)',()=>
     assert.ok(p.lon<120.919);
   });
 });
+
+describe('v2.4:EOP 模式(訓練空域)',()=>{
+  const Geo=require('../js/geo.js');
+  const N=5000, r=rng(41), all=[];
+  for(let i=0;i<N;i++) all.push(Scenario.makeScenario('auto',r,'EOP'));
+  test('起始點都在訓練空域裡:縱谷在紫框內,綠島在 GID 東半圓(照玫瑰的 R-000 到 R-180)、10 NM 內',()=>{
+    const V=Data.VOR.GID;
+    for(const s of all){
+      assert.equal(s.mode,'EOP'); assert.equal(s.pos.vor,'GID');
+      if(s.area==='VALLEY') assert.ok(Scenario.inPoly(s.pos,Data.AREAS.VALLEY.poly),`縱谷外 ${s.pos.lat},${s.pos.lon}`);
+      else{
+        const d=Geo.dist(V,s.pos), radial=(Geo.trueBrg(V,s.pos)+V.decl+360)%360;
+        assert.ok(d>=0.99&&d<=10.01,`離 GID ${d.toFixed(2)} NM`);
+        assert.ok(radial<=180.01,`R-${radial.toFixed(1)} 不在東半邊`);
+      }
+    }
+  });
+  test('兩個空域大約各半;高度:縱谷 6,500–9,500、綠島 1,500–9,500,都是 500 的倍數',()=>{
+    const v=all.filter(s=>s.area==='VALLEY').length/N;
+    assert.ok(Math.abs(v-0.5)<0.03,`縱谷 ${(v*100).toFixed(1)}%`);
+    for(const s of all){
+      const A=Data.AREAS[s.area];
+      assert.ok(s.alt>=A.altMin&&s.alt<=A.altMax&&s.alt%500===0,`${s.area} ${s.alt}`);
+    }
+  });
+  test('改降場:不出台中、松山、港仔鼻;豐年會出;選單指定這三個也不會出',()=>{
+    const seen=new Set(all.map(s=>s.dest));
+    for(const k of Scenario.EOP_EXCLUDE) assert.ok(!seen.has(k),`抽到 ${k}`);
+    assert.ok(seen.has('RCFN'));
+    for(const k of Scenario.EOP_EXCLUDE) assert.ok(!Scenario.EOP_EXCLUDE.includes(Scenario.makeScenario(k,rng(7),'EOP').dest));
+    assert.equal(Scenario.makeScenario('RCGI',rng(8),'EOP').dest,'RCGI');
+  });
+  test('考官狀況以豐年當本場;改降回豐年時不會抽到讓豐年不能落地的狀況',()=>{
+    for(const s of all){
+      assert.ok(Scenario.EOP_TRIGGERS.some(g=>g.id===s.trig.id),s.trig.id);
+      assert.notEqual(s.trig.id,'coast');
+      const txt=Scenario.trigText(s,'zh');
+      if(['wx','notam','runway'].includes(s.trig.id)) assert.match(txt,/RCFN/);
+      if(s.dest==='RCFN') assert.ok(!['wx','notam','runway'].includes(s.trig.id),`回豐年卻抽到 ${s.trig.id}`);
+    }
+  });
+  test('位置描述:縱谷用鹿野/東和/池上/成功,綠島用綠島;中英文都有空域名稱',()=>{
+    for(const s of all.slice(0,300)){
+      const zh=Scenario.posName(s.pos,'zh'), en=Scenario.posName(s.pos,'en');
+      assert.match(zh,s.area==='VALLEY'?/^縱谷訓練空域，(鹿野|東和|池上|成功)/:/^綠島訓練空域，綠島/);
+      assert.match(en,s.area==='VALLEY'?/^Rift Valley training area, /:/^Ludao training area, /);
+    }
+  });
+  test('Stage 2 沒有被影響:沒給 mode 就是原本的題目',()=>{
+    const s=Scenario.makeScenario('auto',rng(9));
+    assert.equal(s.mode,'S2'); assert.ok(s.pos.fi!==undefined); assert.ok(!s.area);
+  });
+  test('maxTerrain:往高雄的直線會碰到中央山脈的高標高,往蘭嶼的海上航線沒有',()=>{
+    const p={lat:23.0,lon:121.2};
+    assert.ok(Scenario.maxTerrain([p,Data.AD.RCKH],5).ft>9000);
+    assert.equal(Scenario.maxTerrain([{lat:22.6,lon:121.6},Data.AD.RCLY],5),null);
+  });
+});

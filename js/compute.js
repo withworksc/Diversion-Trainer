@@ -61,6 +61,8 @@ function compute(s){
   r.dme=Math.round(Geo.dist(v,s.pos));
   r.vor=v;
   r.ridge=Scenario.crossesRidge(s.pos,s.dest);
+  // EOP(v2.4):地形照航圖標高點算,航線兩側 5 NM 內最高的那個(沒有就是 null)
+  r.terrain = (s.mode==='EOP') ? Scenario.maxTerrain([s.pos,AD[s.dest]],5) : null;
   r.dirD=Geo.dist(s.pos,AD[s.dest]);
   r.dirTT=Geo.trueBrg(s.pos,AD[s.dest]);
   r.dirMH=mag(r.dirTT);
@@ -76,7 +78,9 @@ function briefHTML(s,r,lang){
   var speedRow='<div class="row"><dt>'+t(lang,'brief.gs')+'</dt><dd>GS '+s.gs+' kt</dd></div>';
   // 標題列帶出原航線與方向(v2.2 起南下、北上都有)。放標題列不放內容:內容格的高度
   // 在橫帶版面是算好的,多一行會讓整排跳動(見 docs/HANDOFF.md §13)
-  var leg=s.plan?' <span class="leg">'+s.plan.from+' → '+s.plan.to+' '+t(lang,'dir.'+s.dir)+'</span>':'';
+  // EOP(v2.4)沒有越野航線,標題列改寫「EOP · 縱谷訓練空域」
+  var leg = (s.mode==='EOP') ? ' <span class="leg">EOP · '+Data.L(Data.AREAS[s.area],'n',lang)+'</span>'
+          : s.plan ? ' <span class="leg">'+s.plan.from+' → '+s.plan.to+' '+t(lang,'dir.'+s.dir)+'</span>' : '';
   return '<h2>SITUATION'+leg+'</h2><dl>'+
     '<div class="row"><dt>'+t(lang,'brief.time')+'</dt><dd>'+hhmm(s.hh,s.mm)+' L</dd></div>'+
     '<div class="row"><dt>'+t(lang,'brief.pos')+'</dt><dd>'+r.vor.n+' '+r.vor.f+'<br>R-'+r.radial+' / '+r.dme+' DME'+
@@ -160,13 +164,17 @@ function answers(s,r,lang){
              : (s.dest==='RCFN'||s.dest==='RCYU') ? 'a5.alt2500'
              : (s.dest==='RCKW'||s.dest==='RCKH'||s.dest==='RCMQ'||s.dest==='RCSS') ? 'a5.alt3000'
              : 'a5.altIsland';
+  // EOP 回豐年(v2.4):豐年的資料備註寫的是「北上 C8」,從訓練空域回場不適用,換一句
+  var eopHome = (s.mode==='EOP' && s.dest==='RCFN');
   var al='<p class="big">'+t(lang,altKey,{corr:d.corridor, alt:d.altMin?d.altMin.toLocaleString('en-US'):''})+'</p>'+
-    '<p class="note">'+Data.L(d,'note',lang)+'</p>';
+    '<p class="note">'+(eopHome ? t(lang,'a5.rcfnEop') : Data.L(d,'note',lang))+'</p>';
   // 報告點沒有機場空域可報,改成提示走廊
   if(!pt) al+='<p class="note">'+t(lang,'a5.airspace',{air:d.air})+'</p>';
   // 報告點與台中、松山(v2.2.3)的地形各不相同,寫在資料的 ridge 欄位;其他機場用通用句。
   // 南端(鵝鑾鼻以西)往東北切過的是恆春半島南端的丘陵,不是中央山脈,不要報大漢山
-  if(r.ridge) al+='<p class="note">'+(d.ridge ? Data.L(d,'ridge',lang)
+  if(s.mode==='EOP'){
+    if(r.terrain) al+='<p class="note">'+t(lang,'a5.terrain',{ft:r.terrain.ft.toLocaleString('en-US')})+'</p>';
+  }else if(r.ridge) al+='<p class="note">'+(d.ridge ? Data.L(d,'ridge',lang)
                                              : t(lang,(s.pos.fi<0)?'a5.ridgeCape':'a5.ridge'))+'</p>';
   if(r.alt) al+=altBlock(lang,s.dest,'<p class="alt-big">'+t(lang,'a5.alt3000')+'</p><p class="note">'+t(lang,'alt.alt.'+s.dest)+'</p>');
   A[4]=al;

@@ -71,9 +71,31 @@ function idle(){
   var e=document.getElementById('stopwatch');e.textContent='00:00';e.className='';
 }
 
+/* ---------- 模式(v2.4):Stage 2 / EOP ----------
+   Stage 2 是原本的越野航線題;EOP 的起始點在訓練空域,改降場不含台中、松山、港仔鼻
+   (Scenario.EOP_EXCLUDE),選單裡這幾個在 EOP 時藏起來。記在 localStorage;切換時清掉
+   目前的題目回到出題前,不把 Stage 2 的題目帶到 EOP 去。 */
+var MODE_KEY='c8.mode', modePick=document.getElementById('modePick'), destPick=document.getElementById('destPick');
+var mode=(function(){ try{ return localStorage.getItem(MODE_KEY)==='EOP'?'EOP':'S2'; }catch(e){ return 'S2'; } })();
+function paintMode(){
+  var bs=modePick.querySelectorAll('button[data-mode]'), i;
+  for(i=0;i<bs.length;i++) bs[i].setAttribute('aria-pressed', bs[i].getAttribute('data-mode')===mode);
+  var ops=destPick.options;
+  for(i=0;i<ops.length;i++) ops[i].hidden = (mode==='EOP' && Scenario.EOP_EXCLUDE.indexOf(ops[i].value)>=0);
+  if(destPick.selectedOptions[0] && destPick.selectedOptions[0].hidden) destPick.value='auto';
+}
+modePick.addEventListener('click',function(e){
+  var b=e.target.closest('button[data-mode]'), v=b&&b.getAttribute('data-mode');
+  if(!v||v===mode) return;
+  mode=v;
+  try{ localStorage.setItem(MODE_KEY,mode); }catch(err){}
+  paintMode();
+  S=null; revealed=false; stopClock(); questionActive=false; idle(); paintHold();
+});
+
 function newQ(){
-  var force=document.getElementById('destPick').value;
-  S=Scenario.makeScenario(force);
+  var force=destPick.value;
+  S=Scenario.makeScenario(force,null,mode);
   revealed=false;
   render(false);
   document.getElementById('reveal').disabled=false;
@@ -285,5 +307,6 @@ attToggle.addEventListener('click',function(){
 });
 
 applyStatic();
+paintMode();
 idle();
 })();

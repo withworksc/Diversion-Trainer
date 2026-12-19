@@ -45,6 +45,17 @@ var ALT_COLOR='#E07B00';
 /* 圖例擺哪個角(v2.2.3a):台中那組的圖例比較寬,固定放左上角會壓到台中的圈。
    依序試左上、左下(比例尺上面)、右下、右上(指北針左邊),挑第一個沒壓到航線、改降場圈、
    本機符號的角;四個都壓到就退回左上。samples 是 viewBox 座標的點。 */
+// 訓練空域的外框點(v2.4):多邊形直接用;半圓(綠島)從 VOR 照玫瑰的 radial 畫弧,再回到圓心
+function areaRing(A){
+  if(A.poly) return A.poly;
+  var V=Data.VOR[A.center], out=[V], r, k=Math.cos(V.lat*Math.PI/180);
+  for(r=A.radial[0];r<=A.radial[1]+1e-9;r+=5){
+    var b=(r-V.decl)*Math.PI/180;
+    out.push({lat:V.lat+A.radius*Math.cos(b)/60, lon:V.lon+A.radius*Math.sin(b)/(60*k)});
+  }
+  return out;
+}
+
 function routeSamples(P,r,s){
   var out=[], lines=[r.pts].concat(r.alt?[r.alt.pts]:[]), i, j, k, a, b;
   for(i=0;i<lines.length;i++) for(j=0;j<lines[i].length-1;j++){
@@ -81,6 +92,14 @@ function mapSVG(s,r,lang){
   g+='<rect x="0" y="0" width="'+W+'" height="'+H+'" fill="#F4F0E4" opacity="0.22"/>';
 
   var a=P(s.pos.lat,s.pos.lon), b=P(Data.DEST[s.dest].lat,Data.DEST[s.dest].lon);
+
+  /* EOP 的訓練空域外框(v2.4,紫色虛線,最先畫、壓在最底下)。縱谷那塊航圖上本來就有紫框,
+     綠島那塊航圖上沒有,這裡畫出來學員才知道範圍。 */
+  if(s.area){
+    var A=Data.AREAS[s.area], ring=areaRing(A), da2='';
+    for(i=0;i<ring.length;i++){p=P(ring[i].lat,ring[i].lon);da2+=(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)+' ';}
+    g+='<path class="area" d="'+da2+'Z" fill="#8E2A8E" fill-opacity=".07" stroke="#8E2A8E" stroke-width="1.6" stroke-dasharray="5 3"/>';
+  }
 
   /* 另一組答案的航路（橘色,先畫,紅色直飛疊在上面）*/
   if(r.alt){
@@ -162,5 +181,5 @@ function mapSVG(s,r,lang){
     '<svg class="mapfg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+I18n.t(lang,'map.aria')+'">'+g+'</svg></div>';
 }
 
-return {CHART:CHART, ALT_COLOR:ALT_COLOR, makeProj:makeProj, mapSVG:mapSVG, legendSpot:legendSpot, routeSamples:routeSamples};
+return {CHART:CHART, ALT_COLOR:ALT_COLOR, makeProj:makeProj, mapSVG:mapSVG, legendSpot:legendSpot, routeSamples:routeSamples, areaRing:areaRing};
 });

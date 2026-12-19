@@ -22,6 +22,7 @@ zh: {
   'ui.reveal':'顯示答案',
   'ui.destLabel':'改降場',
   'ui.destAuto':'依實際機率隨機',
+  'ui.modeLabel':'模式',
   'ui.attToggle':'姿態訓練（prototype）',
   'ui.attHint1':'接搖桿請用 Chrome、Edge、Brave 等 Chromium 核心瀏覽器；',
   'ui.attHint2':'Safari 讀不到飛行搖桿。',
@@ -75,6 +76,8 @@ zh: {
   'a5.altMin':'{alt} ft 以上',
   'a5.airspace':'目的地空域 {air}。',
   'a5.ridge':'直線通過中央山脈南段，圖上該帶最高標高 5,538 ft（大漢山）。練習飛直線，但 MSA 要一起報出來。',
+  'a5.terrain':'直線兩側 5 NM 內圖上最高標高 {ft} ft。練習飛直線，但 MSA 要一起報出來。',
+  'a5.rcfnEop':'回本場：進入 Taitung D GND-3000 前取得許可，進場前在 2,500 ft 以下。',
   'a5.ridgeCape':'直線會切過恆春半島南端的丘陵地。練習飛直線，但 MSA 要一起報出來（標高請在圖上確認）。',
   'a6.legs':'分段計算，GS {gs} kt：',
   'a7.note':'以 6.6 gal/hr × {min} min 計。現有 {fuel} gal（{tank}），約可續航 {h} 小時 {m} 分。',
@@ -108,9 +111,12 @@ zh: {
   'trig.notam':'{ad} 臨時 NOTAM 場面關閉，時間未定。',
   'trig.runway':'{ad} 現在有跑道入侵處理中，預計 25 分鐘後恢復；燃油充足。',
   'trig.pax':'後座學員身體不適，要求儘速落地。',
+  'trig.area':'訓練空域內天氣轉差、雲底降低，無法維持 VFR。',
 
   'pos.on':'{ref}外海',
   'pos.off':'{ref}{side}方{d} NM 外海',
+  'pos.area':'{area}，{ref}{side}方 {d} NM',
+  'pos.areaOn':'{area}，{ref}上空',
   'side.N':'北', 'side.NE':'東北', 'side.E':'東', 'side.SE':'東南',
   'side.S':'南', 'side.SW':'西南', 'side.W':'西', 'side.NW':'西北'
 },
@@ -121,6 +127,7 @@ en: {
   'ui.reveal':'Show answers',
   'ui.destLabel':'Divert to',
   'ui.destAuto':'Random (weighted)',
+  'ui.modeLabel':'Mode',
   'ui.attToggle':'Attitude drill (prototype)',
   // 結尾留一個空格:這兩段在畫面上是相鄰的兩個 <span>(見 index.html),中文用全形分號
   // 不需要空格,英文需要。.att-hint span 是 nowrap,空格不會被吃掉。
@@ -177,6 +184,8 @@ en: {
   'a5.altMin':'{alt} ft or above',
   'a5.airspace':'Destination airspace {air}.',
   'a5.ridge':'The direct track crosses the southern Central Mountain Range; the highest spot elevation on that band is 5,538 ft (Dahanshan). Fly the straight line for practice, but state the MSA as well.',
+  'a5.terrain':'The highest spot elevation on the chart within 5 NM of the direct track is {ft} ft. Fly the straight line for practice, but state the MSA as well.',
+  'a5.rcfnEop':'Back to base: get clearance before entering Taitung D GND-3000, and be below 2,500 ft before the approach.',
   'a5.ridgeCape':'The direct track cuts across the hills at the southern end of the Hengchun peninsula. Fly the straight line for practice, but state the MSA as well (check the spot elevations on the chart).',
   'a6.legs':'By leg, GS {gs} kt:',
   'a7.note':'Based on 6.6 gal/hr × {min} min. On board {fuel} gal ({tank}), about {h} h {m} min of endurance.',
@@ -210,9 +219,12 @@ en: {
   'trig.notam':'{ad} is closed by a short-notice NOTAM, duration unknown.',
   'trig.runway':'{ad} has a runway incursion being worked, expected clear in 25 minutes; fuel is adequate.',
   'trig.pax':'The student in the back seat is unwell and asks to land as soon as possible.',
+  'trig.area':'Weather in the training area is deteriorating and the cloud base is lowering; VFR cannot be maintained.',
 
   'pos.on':'off {ref}',
   'pos.off':'{d} NM {side} of {ref}, offshore',
+  'pos.area':'{area}, {d} NM {side} of {ref}',
+  'pos.areaOn':'{area}, over {ref}',
   'side.N':'north', 'side.NE':'northeast', 'side.E':'east', 'side.SE':'southeast',
   'side.S':'south', 'side.SW':'southwest', 'side.W':'west', 'side.NW':'northwest'
 }

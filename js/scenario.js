@@ -52,6 +52,7 @@ var NODES = {};
   for(i=0;i<CHAIN.length;i++) NODES[CHAIN[i].k]=CHAIN[i];
   for(i=0;i<CAPE.length;i++) NODES[CAPE[i].k]=CAPE[i];
   NODES[Data.HC.k]=Data.HC;
+  for(var k in Data.AREA_REFS) if(Object.prototype.hasOwnProperty.call(Data.AREA_REFS,k)) NODES[k]=Data.AREA_REFS[k];
 })();
 
 /* 位置的文字描述。出題時只存結構(ref 參考點、side 方位、d 距離),文字在這裡才組出來——
@@ -59,6 +60,11 @@ var NODES = {};
    位置本身學員是看 radial/DME 判斷,這行只是輔助說明(使用者確認過)。 */
 function posName(pos,lang){
   var ref=NODES[pos.ref], name=Data.ptName(ref,lang);
+  if(pos.area){   // EOP(v2.4):「縱谷訓練空域,池上西南方 3 NM」——不在海上,不說「外海」
+    var area=Data.L(Data.AREAS[pos.area],'n',lang);
+    if(pos.side==='on') return I18n.t(lang,'pos.areaOn',{area:area, ref:name});
+    return I18n.t(lang,'pos.area',{area:area, ref:name, side:I18n.t(lang,'side.'+pos.side), d:pos.d.toFixed(0)});
+  }
   if(pos.side==='on') return I18n.t(lang,'pos.on',{ref:name});
   return I18n.t(lang,'pos.off',{ref:name, side:I18n.t(lang,'side.'+pos.side), d:pos.d.toFixed(0)});
 }
@@ -130,6 +136,7 @@ function altRoute(pos,destKey){
    南端(fi<0,鵝鑾鼻以西)另外處理:往東北去 RCFN/RCYU 的直線會切過恆春半島南端
    (不是中央山脈,compute.js 的提示文字也不同);往 RCKH 走西岸外海,不過山。 */
 function crossesRidge(pos,destKey){
+  if(pos.area) return false;   // EOP(v2.4):地形用 maxTerrain 照航圖標高點算,不用下面這套 C8 規則
   var fi=pos.fi;
   // 報告點(池上、成功、長虹橋)從 C8 任何位置直飛都會碰到海岸山脈或都蘭一帶的地形
   // (在航圖上畫線看過),一律提示;地形細節在 data.js 各點的 ridge 欄位
@@ -142,6 +149,100 @@ function crossesRidge(pos,destKey){
   if(destKey==='RCFN'||destKey==='RCYU') return fi<3.6;
   if(destKey==='RCKW') return fi>4.7;
   return false;
+}
+
+/* ---------- 航線附近最高的標高(v2.4)----------
+   pts:航路的點;nm:航線兩側多寬。回傳 {ft, lat, lon},附近沒有標高點就回 null。
+   標高點是航圖上的數字(Data.TERRAIN),所以只看得到圖上有標的點——這是「圖上最高標高」,
+   不是真的地形剖面。 */
+function maxTerrain(pts,nm){
+  var best=null, i, j, T=Data.TERRAIN;
+  for(i=0;i<pts.length-1;i++){
+    var a=pts[i], b=pts[i+1], ab=Geo.dxy(a,b), L2=ab[0]*ab[0]+ab[1]*ab[1];
+    for(j=0;j<T.length;j++){
+      if(best && T[j][2]<=best.ft) continue;
+      var p={lat:T[j][0],lon:T[j][1]}, ap=Geo.dxy(a,p);
+      var u=L2 ? Math.max(0,Math.min(1,(ap[0]*ab[0]+ap[1]*ab[1])/L2)) : 0;
+      if(Math.hypot(ap[0]-u*ab[0],ap[1]-u*ab[1])<=nm) best={ft:T[j][2], lat:p.lat, lon:p.lon};
+    }
+  }
+  return best;
+}
+
+/* ---------- EOP 模式(v2.4)----------
+   使用者:分成 Stage 2 跟 EOP 兩個 mode。Stage 2 就是原本的越野航線題,一點都不動;
+   EOP 的起始點在兩個訓練空域(見 data.js 的 AREAS),本場是豐年。
+   改降場:使用者說「理論上不會到台中跟松山,剩下的都有可能」;港仔鼻那種題型是專門從恆春
+   西邊外海越過半島的,高度答案寫死 4,000 以上,也不出。比例是暫定的。
+   考官狀況(使用者選):天氣、NOTAM、跑道入侵都套在本場 RCFN;沿岸雲底那句換成訓練空域
+   天氣轉差。改降回豐年時,不抽會讓豐年不能落地的那幾個。 */
+var EOP_HOME='RCFN';
+var EOP_WEIGHT=[['RCKH',20],['RCLY',15],['RCGI',15],['RCKW',15],['RCYU',10],['RCFN',10],
+                ['CHISHANG',5],['CHENGGONG',5],['CHANGHONG',5]];
+var EOP_EXCLUDE=['RCMQ','RCSS','GANGZIHBI'];
+var EOP_TRIGGERS=[
+  {id:'wx',         hold:false, home:true},
+  {id:'instructor', hold:false},
+  {id:'area',       hold:false},
+  {id:'notam',      hold:false, home:true},
+  {id:'runway',     hold:true,  home:true},
+  {id:'pax',        hold:false}
+];
+var EOP_AREA_SHARE=0.5;   // 縱谷、綠島各半(暫定)
+
+// 點在多邊形裡(經緯度直接當平面,範圍只有十幾 NM,夠用)
+function inPoly(p,poly){
+  var inside=false, i, j;
+  for(i=0,j=poly.length-1;i<poly.length;j=i++){
+    var a=poly[i], b=poly[j];
+    if(((a.lat>p.lat)!==(b.lat>p.lat)) && (p.lon < (b.lon-a.lon)*(p.lat-a.lat)/(b.lat-a.lat)+a.lon)) inside=!inside;
+  }
+  return inside;
+}
+// 從某點往真方位 brg 走 nm(平面近似,跟 Geo.dist 同一套)
+function offset(o,brg,nm){
+  var k=Math.cos(Geo.rad(o.lat));
+  return {lat:o.lat+nm*Math.cos(Geo.rad(brg))/60, lon:o.lon+nm*Math.sin(Geo.rad(brg))/(60*k)};
+}
+function makeAreaPos(rnd,areaKey){
+  var A=Data.AREAS[areaKey], me, i;
+  if(A.poly){
+    var la=A.poly.map(function(p){return p.lat}), lo=A.poly.map(function(p){return p.lon});
+    var la0=Math.min.apply(null,la), la1=Math.max.apply(null,la), lo0=Math.min.apply(null,lo), lo1=Math.max.apply(null,lo);
+    for(i=0;i<1000;i++){
+      me={lat:la0+rnd()*(la1-la0), lon:lo0+rnd()*(lo1-lo0)};
+      if(inPoly(me,A.poly)) break;
+    }
+  }else{
+    // 半圓:radial 照 VOR 的羅盤玫瑰(磁),換成真方位要扣偏角;面積均勻所以半徑取開根號,離 VOR 至少 1 NM
+    var V=Data.VOR[A.center], R=A.radius;
+    var radial=A.radial[0]+rnd()*(A.radial[1]-A.radial[0]);
+    me=offset(V, radial-V.decl, Math.sqrt(1+rnd()*(R*R-1)));
+  }
+  var best=null, d;
+  for(i=0;i<A.refs.length;i++){ d=Geo.dist(NODES[A.refs[i]],me); if(!best||d<best.d) best={k:A.refs[i],d:d}; }
+  return {k:'XC', area:areaKey, ref:best.k, side:(best.d<1.6)?'on':compass(NODES[best.k],me), d:best.d,
+          lat:me.lat, lon:me.lon, vor:'GID', trk:rnd()*360};
+}
+function pickFrom(list,rnd){
+  var tot=0,i;for(i=0;i<list.length;i++)tot+=list[i][1];
+  var r=rnd()*tot;
+  for(i=0;i<list.length;i++){r-=list[i][1];if(r<=0)return list[i][0]}
+  return list[list.length-1][0];
+}
+function makeEopScenario(force,rnd){
+  var areaKey = rnd()<EOP_AREA_SHARE ? 'VALLEY' : 'LUDAO', A=Data.AREAS[areaKey];
+  var pos=makeAreaPos(rnd,areaKey);
+  var dest = (force && force!=='auto' && DEST[force] && EOP_EXCLUDE.indexOf(force)<0) ? force : pickFrom(EOP_WEIGHT,rnd);
+  var trigs = EOP_TRIGGERS.filter(function(g){ return !(dest===EOP_HOME && g.home); });
+  var trig=pick(trigs,rnd);
+  var hh=Math.floor(lerp(rnd,7,16)), mm=Math.floor(lerp(rnd,0,60));
+  var gs=Math.round(lerp(rnd,85,158)/5)*5;
+  var lr=rnd()<0.35;
+  var fuel=lr?Math.round(lerp(rnd,25.5,32)*10)/10:Math.round(lerp(rnd,17.5,23)*10)/10;
+  var alt=A.altMin+Math.floor(rnd()*((A.altMax-A.altMin)/500+1))*500;
+  return {mode:'EOP', area:areaKey, pos:pos, dir:null, plan:{from:EOP_HOME, to:EOP_HOME, alt:alt},
+          dest:dest, trig:{id:trig.id, hold:trig.hold}, hh:hh, mm:mm, gs:gs, alt:alt, fuel:fuel, lr:lr};
 }
 
 /* ---------- 題目產生 ---------- */
@@ -178,15 +279,17 @@ var TRIGGERS=[
 // s:makeScenario 的回傳值
 function trigText(s,lang){
   return I18n.t(lang,'trig.'+s.trig.id,
-    {ad:s.plan.to, dir:I18n.t(lang,'dir.'+s.dir)});
+    {ad:s.plan.to, dir:s.dir?I18n.t(lang,'dir.'+s.dir):''});
 }
 
 function lerp(rng,a,b){return a+rng()*(b-a)}
 function pick(a,rng){return a[Math.floor(rng()*a.length)]}
 
 // force：強制改降場（'auto' 或 ICAO 代碼）；rnd：可注入固定種子的亂數
-function makeScenario(force,rnd){
+// mode:'S2'(預設,原本的越野航線題)或 'EOP'(v2.4,訓練空域)
+function makeScenario(force,rnd,mode){
   rnd = rnd || Math.random;
+  if(mode==='EOP') return makeEopScenario(force,rnd);
   if(force && force!=='auto' && !DEST[force]) force='auto';   // 不認得的代碼當成隨機
   var dir=pickDir(force,rnd), plan=DIRS[dir], pos, destKey;
   if(force===GZB || ((!force||force==='auto') && rnd()<GZB_SHARE)){
@@ -199,11 +302,13 @@ function makeScenario(force,rnd){
   var gs=Math.round(lerp(rnd,85,158)/5)*5;
   var lr=rnd()<0.35;
   var fuel=lr?Math.round(lerp(rnd,25.5,32)*10)/10:Math.round(lerp(rnd,17.5,23)*10)/10;
-  return {pos:pos,dir:dir,plan:plan,dest:destKey,trig:trig,hh:hh,mm:mm,gs:gs,alt:plan.alt,fuel:fuel,lr:lr};
+  return {mode:'S2',pos:pos,dir:dir,plan:plan,dest:destKey,trig:trig,hh:hh,mm:mm,gs:gs,alt:plan.alt,fuel:fuel,lr:lr};
 }
 
 return {WEIGHT:WEIGHT, TRIGGERS:TRIGGERS, DIRS:DIRS, NORTH_SHARE:NORTH_SHARE, CAPE_SHARE:CAPE_SHARE,
   GZB:GZB, GZB_SHARE:GZB_SHARE, ALT_VIA:ALT_VIA,
+  EOP_WEIGHT:EOP_WEIGHT, EOP_EXCLUDE:EOP_EXCLUDE, EOP_TRIGGERS:EOP_TRIGGERS, EOP_HOME:EOP_HOME,
+  maxTerrain:maxTerrain, inPoly:inPoly, makeAreaPos:makeAreaPos,
   makePos:makePos, posName:posName, trigText:trigText, buildRoute:buildRoute, altRoute:altRoute,
   crossesRidge:crossesRidge, pickDir:pickDir, pickDest:pickDest, makeScenario:makeScenario};
 });

@@ -36,6 +36,11 @@
       <option value="GANGZIHBI" data-ad="GANGZIHBI">港仔鼻（報告點）</option>
     </select>
   </label>
+  <!-- 模式(v2.4):Stage 2 = 原本的越野航線題;EOP = 起始點在訓練空域(縱谷、綠島)。選過會記住 -->
+  <div class="lang" id="modePick" role="group" aria-label="Mode / 模式">
+    <button type="button" data-mode="S2" aria-pressed="true">Stage 2</button>
+    <button type="button" data-mode="EOP" aria-pressed="false">EOP</button>
+  </div>
   <!-- 語言(v2.2.1a):預設中文,選過會記住。字串在 js/i18n.js -->
   <div class="lang" id="langPick" role="group" aria-label="Language / 語言">
     <button type="button" data-lang="zh" aria-pressed="true">中文</button>
