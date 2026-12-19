@@ -189,6 +189,7 @@ var EOP_TRIGGERS=[
   {id:'pax',        hold:false}
 ];
 var EOP_AREA_SHARE=0.5;   // 縱谷、綠島各半(暫定)
+var NO_DIVERT_FROM={LUDAO:'RCGI'};   // 這個空域出發時不改降到這個場(綠島空域 → 綠島)
 
 // 點在多邊形裡(經緯度直接當平面,範圍只有十幾 NM,夠用)
 function inPoly(p,poly){
@@ -231,9 +232,12 @@ function pickFrom(list,rnd){
   return list[list.length-1][0];
 }
 function makeEopScenario(force,rnd){
-  var areaKey = rnd()<EOP_AREA_SHARE ? 'VALLEY' : 'LUDAO', A=Data.AREAS[areaKey];
-  var pos=makeAreaPos(rnd,areaKey);
-  var dest = (force && force!=='auto' && DEST[force] && EOP_EXCLUDE.indexOf(force)<0) ? force : pickFrom(EOP_WEIGHT,rnd);
+  var forced = (force && force!=='auto' && DEST[force] && EOP_EXCLUDE.indexOf(force)<0) ? force : null;
+  var areaKey = rnd()<EOP_AREA_SHARE ? 'VALLEY' : 'LUDAO';
+  // 使用者:從綠島訓練空域不會改降綠島。選單指定綠島時就一定從縱谷出發;隨機時綠島空域不抽綠島
+  if(forced && NO_DIVERT_FROM[areaKey]===forced) areaKey='VALLEY';
+  var A=Data.AREAS[areaKey], pos=makeAreaPos(rnd,areaKey);
+  var dest = forced || pickFrom(EOP_WEIGHT.filter(function(w){ return NO_DIVERT_FROM[areaKey]!==w[0]; }),rnd);
   var trigs = EOP_TRIGGERS.filter(function(g){ return !(dest===EOP_HOME && g.home); });
   var trig=pick(trigs,rnd);
   var hh=Math.floor(lerp(rnd,7,16)), mm=Math.floor(lerp(rnd,0,60));

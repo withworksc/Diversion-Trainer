@@ -262,6 +262,12 @@ describe('v2.4:EOP 模式(訓練空域)',()=>{
     for(const k of Scenario.EOP_EXCLUDE) assert.ok(!Scenario.EOP_EXCLUDE.includes(Scenario.makeScenario(k,rng(7),'EOP').dest));
     assert.equal(Scenario.makeScenario('RCGI',rng(8),'EOP').dest,'RCGI');
   });
+  test('從綠島訓練空域不會改降綠島;選單指定綠島時一定從縱谷出發',()=>{
+    for(const s of all) if(s.area==='LUDAO') assert.notEqual(s.dest,'RCGI');
+    assert.ok(all.some(s=>s.area==='VALLEY'&&s.dest==='RCGI'),'縱谷出發還是會改降綠島');
+    const r2=rng(12);
+    for(let i=0;i<200;i++){ const s=Scenario.makeScenario('RCGI',r2,'EOP'); assert.equal(s.dest,'RCGI'); assert.equal(s.area,'VALLEY'); }
+  });
   test('考官狀況以豐年當本場;改降回豐年時不會抽到讓豐年不能落地的狀況',()=>{
     for(const s of all){
       assert.ok(Scenario.EOP_TRIGGERS.some(g=>g.id===s.trig.id),s.trig.id);
