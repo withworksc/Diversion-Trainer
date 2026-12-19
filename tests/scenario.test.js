@@ -4,6 +4,7 @@ const {test,describe}=require('node:test');
 const assert=require('node:assert/strict');
 const Data=require('../js/data.js');
 const Scenario=require('../js/scenario.js');
+const Geo=require('../js/geo.js');
 
 // 固定種子的亂數(mulberry32),失敗時可以重現同一題
 function rng(seed){return function(){seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
@@ -328,10 +329,49 @@ describe('v2.4.1:EOP 權重(花蓮與 C6 海岸走廊加重)',()=>{
     for(const k of ['CHENGGONG','CHANGHONG','FONGBIN']) assert.ok(W[k]>W.CHISHANG,k);
     assert.ok(W.RCKW>0);
   });
-  test('花蓮實際出現比例跟權重一致,而且不超過兩成(2 萬題)',()=>{
-    const r=rng(84),N=20000;let n=0;
-    for(let i=0;i<N;i++) if(Scenario.makeScenario('auto',r,'EOP').dest==='RCYU') n++;
-    const tot=Object.values(W).reduce((a,b)=>a+b,0), pct=n/N*100, exp=W.RCYU/tot*100;
-    assert.ok(Math.abs(pct-exp)<1.5 && pct<20,`花蓮 ${pct.toFixed(1)}%,預期約 ${exp.toFixed(1)}%`);
+  // 太近的目的地每題會被濾掉(EOP_MIN_NM),其他場的實際比例會比權重算的高一點,所以只看範圍
+  test('花蓮實際上是最常出的(或並列),但不超過兩成(2 萬題)',()=>{
+    const r=rng(84),N=20000,c={};
+    for(let i=0;i<N;i++){ const d=Scenario.makeScenario('auto',r,'EOP').dest; c[d]=(c[d]||0)+1; }
+    const pct=k=>(c[k]||0)/N*100, top=Math.max(...Object.keys(c).map(pct));
+    assert.ok(pct('RCYU')>12 && pct('RCYU')<20,`花蓮 ${pct('RCYU').toFixed(1)}%`);
+    assert.ok(top-pct('RCYU')<1.5,`花蓮 ${pct('RCYU').toFixed(1)}%,最高 ${top.toFixed(1)}%`);
+  });
+});
+
+describe('v2.4.1:C12 縱谷報告點(玉里、光復、壽豐)與最短距離',()=>{
+  const C12={YULI:[23.343,121.317],GUANGFU:[23.665,121.417],SHOUFONG:[23.861,121.514]};
+  test('座標釘在航圖三角形的位置,C12 走廊,只在 EOP',()=>{
+    for(const [k,[la,lo]] of Object.entries(C12)){
+      const p=Data.DEST[k];
+      assert.equal(p.kind,'pt'); assert.equal(p.lat,la); assert.equal(p.lon,lo); assert.equal(p.corridor,'C12');
+      assert.ok(Scenario.S2_EXCLUDE.includes(k)); assert.ok(!Scenario.WEIGHT.some(w=>w[0]===k));
+      assert.equal(Object.fromEntries(Scenario.EOP_WEIGHT)[k],5,`${k} 維持正常機率`);
+    }
+  });
+  test('EOP 隨機的目的地一律離起始位置至少 EOP_MIN_NM(5,000 題)',()=>{
+    const r=rng(85);
+    for(let i=0;i<5000;i++){
+      const s=Scenario.makeScenario('auto',r,'EOP'), d=Geo.dist(s.pos,Data.DEST[s.dest]);
+      assert.ok(d>=Scenario.EOP_MIN_NM,`${s.area} → ${s.dest} 只有 ${d.toFixed(1)} NM`);
+    }
+  });
+  test('從縱谷出發不會抽到池上、成功;玉里只在夠遠時出',()=>{
+    const r=rng(86);
+    for(let i=0;i<5000;i++){
+      const s=Scenario.makeScenario('auto',r,'EOP');
+      if(s.area==='VALLEY') assert.ok(!['CHISHANG','CHENGGONG'].includes(s.dest),s.dest);
+    }
+  });
+  test('指定的目的地太近時會換起點,每個 EOP 目的地指定了都夠遠',()=>{
+    const r=rng(87);
+    for(const [k] of Scenario.EOP_WEIGHT) for(let i=0;i<100;i++){
+      const s=Scenario.makeScenario(k,r,'EOP');
+      assert.equal(s.dest,k); assert.ok(Geo.dist(s.pos,Data.DEST[k])>=Scenario.EOP_MIN_NM,`${k} 從 ${s.area}`);
+    }
+  });
+  test('Stage 2 指定 C12 的點也不會出',()=>{
+    const r=rng(88);
+    for(const k of Object.keys(C12)) for(let i=0;i<200;i++) assert.notEqual(Scenario.makeScenario(k,r).dest,k);
   });
 });

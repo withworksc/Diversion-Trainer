@@ -133,6 +133,20 @@ var PTS = {
     corridor:'C6',
     note:'東海岸的報告點，C6 海岸走廊，在長虹橋北邊約 8 NM。',
     noteEn:'A reporting point on the east coast, on the coastal corridor C6, about 8 NM north of Changhong Bridge.'},
+  // v2.4.1:C12 縱谷走廊上的其他報告點(使用者:C12 的點也可以出,維持正常機率)。只在 EOP。
+  // 航圖上是空心三角形(池上、玉里、光復、壽豐),座標量三角形的重心,疊回航圖看過。
+  YULI:{kind:'pt', n:'玉里（報告點）', nEn:'Yuli (reporting point)', lat:23.343, lon:121.317,
+    corridor:'C12',
+    note:'花東縱谷裡的報告點，C12 走廊（池上 → 玉里 → 光復 → 壽豐）。',
+    noteEn:'A reporting point in the East Rift Valley on corridor C12 (Chishang - Yuli - Guangfu - Shoufong).'},
+  GUANGFU:{kind:'pt', n:'光復（報告點）', nEn:'Guangfu (reporting point)', lat:23.665, lon:121.417,
+    corridor:'C12',
+    note:'花東縱谷裡的報告點，C12 走廊（池上 → 玉里 → 光復 → 壽豐）。',
+    noteEn:'A reporting point in the East Rift Valley on corridor C12 (Chishang - Yuli - Guangfu - Shoufong).'},
+  SHOUFONG:{kind:'pt', n:'壽豐（報告點）', nEn:'Shoufong (reporting point)', lat:23.861, lon:121.514,
+    corridor:'C12',
+    note:'花東縱谷北段的報告點，C12 走廊，在花蓮機場南邊約 10 NM。',
+    noteEn:'A reporting point in the northern East Rift Valley on corridor C12, about 10 NM south of Hualien airport.'},
   // v2.2.2a:只出現在「恆春西邊外海直接改降港仔鼻」這種題目(見 scenario.js 的 GZB)。
   // 直線要越過整個恆春半島,所以高度是 altMin 4,000 ft 以上,不是一般的 2,500/3,000。
   GANGZIHBI:{kind:'pt', n:'港仔鼻（報告點）', nEn:'Gangzihbi (reporting point)', lat:22.140, lon:120.896,

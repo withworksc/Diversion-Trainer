@@ -179,12 +179,13 @@ function maxTerrain(pts,nm){
 var EOP_HOME='RCFN';
 // v2.4.1:使用者要 C6 海岸走廊的點(成功、長虹橋、豐濱)和花蓮多出一點,「尤其花蓮,但也不要
 // 高到太誇張」。花蓮 10 → 20(跟高雄並列最常出,約 16%),C6 三個報告點 5 → 8(各約 6.5%)。
-// 池上在 C12 縱谷,維持 5。恆春本來就在,維持 15。
+// 恆春本來就在,維持 15。C12 縱谷的點(池上、玉里、光復、壽豐)使用者說「維持正常機率」,各 5。
 var EOP_WEIGHT=[['RCKH',20],['RCLY',15],['RCGI',15],['RCKW',15],['RCYU',20],['RCFN',10],
-                ['CHISHANG',5],['CHENGGONG',8],['CHANGHONG',8],['FONGBIN',8]];
+                ['CHENGGONG',8],['CHANGHONG',8],['FONGBIN',8],
+                ['CHISHANG',5],['YULI',5],['GUANGFU',5],['SHOUFONG',5]];
 var EOP_EXCLUDE=['RCMQ','RCSS','GANGZIHBI'];
 // v2.4.1:豐濱只在 EOP 出(使用者:在 EOP 的題庫裡)。Stage 2 不隨機抽,選單也藏起來
-var S2_EXCLUDE=['FONGBIN'];
+var S2_EXCLUDE=['FONGBIN','YULI','GUANGFU','SHOUFONG'];
 var EOP_TRIGGERS=[
   {id:'wx',         hold:false, home:true},
   {id:'instructor', hold:false},
@@ -195,6 +196,11 @@ var EOP_TRIGGERS=[
 ];
 var EOP_AREA_SHARE=0.5;   // 縱谷、綠島各半(暫定)
 var NO_DIVERT_FROM={LUDAO:'RCGI'};   // 這個空域出發時不改降到這個場(綠島空域 → 綠島)
+// v2.4.1:使用者:在縱谷時出的改降點不會太近,像玉里就太近。每題照起始位置算,直線距離
+// 不到 EOP_MIN_NM 的目的地不抽。20 NM 是暫定的:縱谷出發時池上、成功一定排除,玉里、豐年只有
+// 從空域南邊出發才會出。兩個訓練空域都套用。
+var EOP_MIN_NM=20;
+function farEnough(pos,dest){ return Geo.dist(pos,DEST[dest])>=EOP_MIN_NM; }
 
 // 點在多邊形裡(經緯度直接當平面,範圍只有十幾 NM,夠用)
 function inPoly(p,poly){
@@ -241,8 +247,19 @@ function makeEopScenario(force,rnd){
   var areaKey = rnd()<EOP_AREA_SHARE ? 'VALLEY' : 'LUDAO';
   // 使用者:從綠島訓練空域不會改降綠島。選單指定綠島時就一定從縱谷出發;隨機時綠島空域不抽綠島
   if(forced && NO_DIVERT_FROM[areaKey]===forced) areaKey='VALLEY';
-  var A=Data.AREAS[areaKey], pos=makeAreaPos(rnd,areaKey);
-  var dest = forced || pickFrom(EOP_WEIGHT.filter(function(w){ return NO_DIVERT_FROM[areaKey]!==w[0]; }),rnd);
+  var pos=makeAreaPos(rnd,areaKey), dest, i;
+  if(forced){
+    // 指定的目的地太近:先在同一個空域重抽位置,不行就換另一個空域(例如指定池上一定從綠島空域出)
+    for(i=0;i<200 && !farEnough(pos,forced);i++){
+      if(i===100){ var other=(areaKey==='VALLEY')?'LUDAO':'VALLEY'; if(NO_DIVERT_FROM[other]!==forced) areaKey=other; }
+      pos=makeAreaPos(rnd,areaKey);
+    }
+    dest=forced;
+  }else{
+    var list=EOP_WEIGHT.filter(function(w){ return NO_DIVERT_FROM[areaKey]!==w[0] && farEnough(pos,w[0]); });
+    dest=pickFrom(list,rnd);
+  }
+  var A=Data.AREAS[areaKey];
   var trigs = EOP_TRIGGERS.filter(function(g){ return !(dest===EOP_HOME && g.home); });
   var trig=pick(trigs,rnd);
   var hh=Math.floor(lerp(rnd,7,16)), mm=Math.floor(lerp(rnd,0,60));
@@ -316,7 +333,7 @@ function makeScenario(force,rnd,mode){
 
 return {WEIGHT:WEIGHT, TRIGGERS:TRIGGERS, DIRS:DIRS, NORTH_SHARE:NORTH_SHARE, CAPE_SHARE:CAPE_SHARE,
   GZB:GZB, GZB_SHARE:GZB_SHARE, ALT_VIA:ALT_VIA,
-  EOP_WEIGHT:EOP_WEIGHT, EOP_EXCLUDE:EOP_EXCLUDE, S2_EXCLUDE:S2_EXCLUDE, EOP_TRIGGERS:EOP_TRIGGERS, EOP_HOME:EOP_HOME,
+  EOP_WEIGHT:EOP_WEIGHT, EOP_EXCLUDE:EOP_EXCLUDE, S2_EXCLUDE:S2_EXCLUDE, EOP_MIN_NM:EOP_MIN_NM, EOP_TRIGGERS:EOP_TRIGGERS, EOP_HOME:EOP_HOME,
   maxTerrain:maxTerrain, inPoly:inPoly, makeAreaPos:makeAreaPos,
   makePos:makePos, posName:posName, trigText:trigText, buildRoute:buildRoute, altRoute:altRoute,
   crossesRidge:crossesRidge, pickDir:pickDir, pickDest:pickDest, makeScenario:makeScenario};
