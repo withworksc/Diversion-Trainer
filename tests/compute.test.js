@@ -403,3 +403,21 @@ describe('v2.4:EOP 的答案與地圖',()=>{
     for(const p of ring.slice(1)) assert.ok(Math.abs(Geo.dist(V,p)-10)<0.05);
   });
 });
+
+describe('v2.4.1:豐濱的答案(EOP)',()=>{
+  const r0=rng(91), ss=[]; for(let i=0;i<200;i++) ss.push(Scenario.makeScenario('FONGBIN',r0,'EOP'));
+  test('高度講 C6 走廊、沒有機場空域、有航圖地形提示,油量說「到達時剩」',()=>{
+    for(const s of ss){
+      const A=Compute.answers(s,Compute.compute(s),'zh');
+      assert.match(A[4],/沿 C6 走廊/); assert.doesNotMatch(A[4],/目的地空域/);
+      assert.match(A[4],/長虹橋北邊/); assert.match(A[4],/MSA|標高/);
+      assert.match(A[6],/到達時剩/);
+    }
+  });
+  test('英文版沒有中文,報告點名稱照航圖拼 Fongbin',()=>{
+    for(const s of ss.slice(0,50)){
+      const r=Compute.compute(s), out=[Compute.briefHTML(s,r,'en'),...Compute.answers(s,r,'en')].join(' ');
+      assert.doesNotMatch(out,/[一-鿿]/); assert.match(out,/Fongbin/);
+    }
+  });
+});

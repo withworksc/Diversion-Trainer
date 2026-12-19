@@ -177,9 +177,14 @@ function maxTerrain(pts,nm){
    考官狀況(使用者選):天氣、NOTAM、跑道入侵都套在本場 RCFN;沿岸雲底那句換成訓練空域
    天氣轉差。改降回豐年時,不抽會讓豐年不能落地的那幾個。 */
 var EOP_HOME='RCFN';
-var EOP_WEIGHT=[['RCKH',20],['RCLY',15],['RCGI',15],['RCKW',15],['RCYU',10],['RCFN',10],
-                ['CHISHANG',5],['CHENGGONG',5],['CHANGHONG',5]];
+// v2.4.1:使用者要 C6 海岸走廊的點(成功、長虹橋、豐濱)和花蓮多出一點,「尤其花蓮,但也不要
+// 高到太誇張」。花蓮 10 → 20(跟高雄並列最常出,約 16%),C6 三個報告點 5 → 8(各約 6.5%)。
+// 池上在 C12 縱谷,維持 5。恆春本來就在,維持 15。
+var EOP_WEIGHT=[['RCKH',20],['RCLY',15],['RCGI',15],['RCKW',15],['RCYU',20],['RCFN',10],
+                ['CHISHANG',5],['CHENGGONG',8],['CHANGHONG',8],['FONGBIN',8]];
 var EOP_EXCLUDE=['RCMQ','RCSS','GANGZIHBI'];
+// v2.4.1:豐濱只在 EOP 出(使用者:在 EOP 的題庫裡)。Stage 2 不隨機抽,選單也藏起來
+var S2_EXCLUDE=['FONGBIN'];
 var EOP_TRIGGERS=[
   {id:'wx',         hold:false, home:true},
   {id:'instructor', hold:false},
@@ -294,7 +299,7 @@ function pick(a,rng){return a[Math.floor(rng()*a.length)]}
 function makeScenario(force,rnd,mode){
   rnd = rnd || Math.random;
   if(mode==='EOP') return makeEopScenario(force,rnd);
-  if(force && force!=='auto' && !DEST[force]) force='auto';   // 不認得的代碼當成隨機
+  if(force && force!=='auto' && (!DEST[force] || S2_EXCLUDE.indexOf(force)>=0)) force='auto';   // 不認得的、只屬於 EOP 的,當成隨機
   var dir=pickDir(force,rnd), plan=DIRS[dir], pos, destKey;
   if(force===GZB || ((!force||force==='auto') && rnd()<GZB_SHARE)){
     pos=makeHengchunWestPos(rnd,dir); destKey=GZB;
@@ -311,7 +316,7 @@ function makeScenario(force,rnd,mode){
 
 return {WEIGHT:WEIGHT, TRIGGERS:TRIGGERS, DIRS:DIRS, NORTH_SHARE:NORTH_SHARE, CAPE_SHARE:CAPE_SHARE,
   GZB:GZB, GZB_SHARE:GZB_SHARE, ALT_VIA:ALT_VIA,
-  EOP_WEIGHT:EOP_WEIGHT, EOP_EXCLUDE:EOP_EXCLUDE, EOP_TRIGGERS:EOP_TRIGGERS, EOP_HOME:EOP_HOME,
+  EOP_WEIGHT:EOP_WEIGHT, EOP_EXCLUDE:EOP_EXCLUDE, S2_EXCLUDE:S2_EXCLUDE, EOP_TRIGGERS:EOP_TRIGGERS, EOP_HOME:EOP_HOME,
   maxTerrain:maxTerrain, inPoly:inPoly, makeAreaPos:makeAreaPos,
   makePos:makePos, posName:posName, trigText:trigText, buildRoute:buildRoute, altRoute:altRoute,
   crossesRidge:crossesRidge, pickDir:pickDir, pickDest:pickDest, makeScenario:makeScenario};

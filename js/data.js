@@ -125,6 +125,14 @@ var PTS = {
     noteEn:'A reporting point at the mouth of the Xiuguluan River on the coastal corridor C6. It is a long leg, so fuel is the main consideration.',
     ridge:'直線橫越海岸山脈，圖上最高標高 5,520 ft。實際要沿 C6 海岸走廊飛。練習飛直線，但 MSA 要一起報出來。',
     ridgeEn:'The direct track crosses the Coastal Range, with spot heights up to 5,520 ft. In practice you would follow the coastal corridor C6. Fly the straight line for practice, but state the MSA as well.'},
+  // v2.4.1:只出現在 EOP(使用者:報告點多一個豐濱,在 EOP 的題庫裡)。Stage 2 不出,
+  // 見 scenario.js 的 S2_EXCLUDE。座標量航圖上 Fongbin 三角形的重心(同一方法量長虹橋得
+  // 23.4641/121.5105,跟既有座標差 0.06 NM)。航圖拼法是 Fongbin。
+  // EOP 的地形提示用 maxTerrain 照航圖標高點算,所以不寫 ridge。
+  FONGBIN:{kind:'pt', n:'豐濱（報告點）', nEn:'Fongbin (reporting point)', lat:23.592, lon:121.525,
+    corridor:'C6',
+    note:'東海岸的報告點，C6 海岸走廊，在長虹橋北邊約 8 NM。',
+    noteEn:'A reporting point on the east coast, on the coastal corridor C6, about 8 NM north of Changhong Bridge.'},
   // v2.2.2a:只出現在「恆春西邊外海直接改降港仔鼻」這種題目(見 scenario.js 的 GZB)。
   // 直線要越過整個恆春半島,所以高度是 altMin 4,000 ft 以上,不是一般的 2,500/3,000。
   GANGZIHBI:{kind:'pt', n:'港仔鼻（報告點）', nEn:'Gangzihbi (reporting point)', lat:22.140, lon:120.896,

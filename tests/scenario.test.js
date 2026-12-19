@@ -294,3 +294,44 @@ describe('v2.4:EOP 模式(訓練空域)',()=>{
     assert.equal(Scenario.maxTerrain([{lat:22.6,lon:121.6},Data.AD.RCLY],5),null);
   });
 });
+
+describe('v2.4.1:豐濱報告點只在 EOP 出',()=>{
+  test('座標釘在航圖 Fongbin 三角形的位置,C6 走廊的報告點',()=>{
+    const p=Data.DEST.FONGBIN;
+    assert.equal(p.kind,'pt'); assert.equal(p.lat,23.592); assert.equal(p.lon,121.525); assert.equal(p.corridor,'C6');
+  });
+  test('EOP 隨機會抽到豐濱,比例照 EOP_WEIGHT(2 萬題,容差 ±1.5 個百分點)',()=>{
+    const r=rng(81),N=20000;let n=0;
+    for(let i=0;i<N;i++) if(Scenario.makeScenario('auto',r,'EOP').dest==='FONGBIN') n++;
+    const tot=Scenario.EOP_WEIGHT.reduce((s,[,w])=>s+w,0), w=Scenario.EOP_WEIGHT.find(x=>x[0]==='FONGBIN')[1];
+    const exp=w/tot*100, pct=n/N*100;
+    assert.ok(n>0 && Math.abs(pct-exp)<1.5,`豐濱 ${pct.toFixed(1)}%,預期約 ${exp.toFixed(1)}%`);
+  });
+  test('EOP 指定豐濱:兩個訓練空域都會出',()=>{
+    const r=rng(82), areas=new Set();
+    for(let i=0;i<200;i++){ const s=Scenario.makeScenario('FONGBIN',r,'EOP'); assert.equal(s.dest,'FONGBIN'); areas.add(s.area); }
+    assert.deepEqual([...areas].sort(),['LUDAO','VALLEY']);
+  });
+  test('Stage 2 不會出豐濱:隨機不抽,指定了也當成隨機',()=>{
+    const r=rng(83);
+    assert.ok(!Scenario.WEIGHT.some(w=>w[0]==='FONGBIN'));
+    assert.ok(Scenario.S2_EXCLUDE.includes('FONGBIN'));
+    for(let i=0;i<5000;i++) assert.notEqual(Scenario.makeScenario('auto',r).dest,'FONGBIN');
+    for(let i=0;i<500;i++)  assert.notEqual(Scenario.makeScenario('FONGBIN',r).dest,'FONGBIN');
+  });
+});
+
+describe('v2.4.1:EOP 權重(花蓮與 C6 海岸走廊加重)',()=>{
+  const W=Object.fromEntries(Scenario.EOP_WEIGHT);
+  test('花蓮跟高雄並列最高,C6 三個報告點比池上高,恆春還在',()=>{
+    assert.equal(W.RCYU,Math.max(...Object.values(W)));
+    for(const k of ['CHENGGONG','CHANGHONG','FONGBIN']) assert.ok(W[k]>W.CHISHANG,k);
+    assert.ok(W.RCKW>0);
+  });
+  test('花蓮實際出現比例跟權重一致,而且不超過兩成(2 萬題)',()=>{
+    const r=rng(84),N=20000;let n=0;
+    for(let i=0;i<N;i++) if(Scenario.makeScenario('auto',r,'EOP').dest==='RCYU') n++;
+    const tot=Object.values(W).reduce((a,b)=>a+b,0), pct=n/N*100, exp=W.RCYU/tot*100;
+    assert.ok(Math.abs(pct-exp)<1.5 && pct<20,`花蓮 ${pct.toFixed(1)}%,預期約 ${exp.toFixed(1)}%`);
+  });
+});

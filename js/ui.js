@@ -81,7 +81,8 @@ function paintMode(){
   var bs=modePick.querySelectorAll('button[data-mode]'), i;
   for(i=0;i<bs.length;i++) bs[i].setAttribute('aria-pressed', bs[i].getAttribute('data-mode')===mode);
   var ops=destPick.options;
-  for(i=0;i<ops.length;i++) ops[i].hidden = (mode==='EOP' && Scenario.EOP_EXCLUDE.indexOf(ops[i].value)>=0);
+  var ex = (mode==='EOP') ? Scenario.EOP_EXCLUDE : Scenario.S2_EXCLUDE;   // 豐濱只在 EOP(v2.4.1)
+  for(i=0;i<ops.length;i++) ops[i].hidden = (ex.indexOf(ops[i].value)>=0);
   if(destPick.selectedOptions[0] && destPick.selectedOptions[0].hidden) destPick.value='auto';
 }
 modePick.addEventListener('click',function(e){
